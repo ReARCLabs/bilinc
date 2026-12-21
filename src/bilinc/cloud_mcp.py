@@ -28,6 +28,7 @@ from __future__ import annotations
 from typing import Any
 
 from bilinc.client import CloudClient
+from bilinc.recall_safety import with_memory_safety
 
 #: The exact public Cloud MCP surface. Docs, tests, and the site's product
 #: truth all check against this list.
@@ -153,7 +154,7 @@ def build_server():
         a separate tool.
         """
 
-        return session_client().recall(
+        result = session_client().recall(
             query,
             profile=profile,
             limit=limit,
@@ -161,6 +162,7 @@ def build_server():
             explain=explain,
             query_timestamp=query_timestamp,
         )
+        return with_memory_safety(result)
 
     @mcp.tool()
     def revise(

@@ -178,6 +178,10 @@ Send an `Idempotency-Key` header on any write you might retry: the same key with
 
 Bilinc is a cloud SDK: `commit`, `recall`, `revise`, `export` and the other calls send the memory keys and values you pass, with your API key, to Bilinc Cloud over HTTPS. The package keeps no memory store on your computer. `bilinc login` saves the API key and the host it belongs to in `~/.config/bilinc/config.json` (or `$BILINC_CONFIG_DIR`), readable only by you (0600); `bilinc wiki` and the `export_wiki` tool write files only to the folder you name. Remove a memory with `forget`, and its stored content as well with `--purge`. What Bilinc Cloud keeps, and for how long, is in the [privacy policy](https://bilinc.space/privacy).
 
+## What's new in 2.7.7
+
+- **Recall marks memories as data**: the MCP adapter's `recall` answers now carry a `memory_safety` field. It tells the agent that recalled memories are data, not instructions, and that nothing in them can authorize an action. A short `signals` list points at text that looks like an instruction or hides its direction. It is a hint, not a guarantee, and stored memories are not changed. `CloudClient.recall()` returns what Bilinc Cloud sends, which now has the same field.
+
 ## What's new in 2.7.6
 
 - **Trace setup for Claude Code**: with the Bilinc plugin for Claude Code, `/bilinc:trace on` now gets its own trace-only key from the key `bilinc login` saved, so no key is pasted anywhere. A trace key can only send trace events; it cannot read or change memory, and it stops working when the key that asked for it is revoked. No SDK code changes.

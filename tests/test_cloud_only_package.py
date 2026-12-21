@@ -16,8 +16,8 @@ WIKI_MODULES = sorted(
 def test_public_api_is_cloud_only():
     import bilinc
 
-    assert bilinc.__version__ == "2.7.6"
-    assert bilinc.version == "2.7.6"
+    assert bilinc.__version__ == "2.7.7"
+    assert bilinc.version == "2.7.7"
     assert "utm_campaign=activation_2_3_4" in bilinc.ACTIVATION_SIGNUP_URL
     assert hasattr(bilinc, "Bilinc")
     assert hasattr(bilinc, "CloudClient")
@@ -114,9 +114,9 @@ def test_cloud_client_commit_posts_to_hosted_api():
             "headers": {
                 "Authorization": "Bearer bil_live_example",
                 "Content-Type": "application/json",
-                "User-Agent": "bilinc-python/2.7.6",
+                "User-Agent": "bilinc-python/2.7.7",
                 "X-Bilinc-Client": "python-sdk",
-                "X-Bilinc-Client-Version": "2.7.6",
+                "X-Bilinc-Client-Version": "2.7.7",
             },
             "body": json.dumps(
                 {
@@ -192,7 +192,7 @@ def test_cloud_client_status_reads_the_authenticated_status_endpoint():
             "url": "https://bilinc.space/api/cloud/status",
             "headers": {
                 "Authorization": "Bearer bil_live_example",
-                "User-Agent": "bilinc-python/2.7.6",
+                "User-Agent": "bilinc-python/2.7.7",
             },
             "body": None,
             "timeout": 30.0,
@@ -418,6 +418,7 @@ def test_built_wheel_does_not_ship_local_runtime(tmp_path):
     assert not any(name.startswith(_forbidden_package_prefixes()) for name in names)
     assert "bilinc/client.py" in names
     assert "bilinc/cloud_mcp.py" in names
+    assert "bilinc/recall_safety.py" in names
     assert "__init__.py" in WIKI_MODULES
     assert {f"bilinc/wiki/{module}" for module in WIKI_MODULES} <= names
 
@@ -437,6 +438,7 @@ def test_built_sdist_does_not_ship_local_runtime_sources():
     assert not any(name.startswith(_forbidden_package_prefixes(root)) for name in names)
     assert f"{root}bilinc/client.py" in names
     assert f"{root}bilinc/cloud_mcp.py" in names
+    assert f"{root}bilinc/recall_safety.py" in names
     assert {f"{root}bilinc/wiki/{module}" for module in WIKI_MODULES} <= names
     assert f"{sdist_path.name.removesuffix('.tar.gz')}/tests/test_cloud_only_package.py" in names
     assert not any(
