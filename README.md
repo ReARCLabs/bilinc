@@ -111,6 +111,8 @@ bilinc export -o bilinc-export.json    # full values; the file is readable only 
 bilinc forget --key agent.goal --reason "superseded by the planner service"
 ```
 
+Add --if-absent to write only when the key does not exist yet; if it does, the command fails with memory_exists.
+
 Rollback is two steps, and execute never prompts, so it is safe in automation:
 
 ```bash
@@ -177,6 +179,13 @@ Send an `Idempotency-Key` header on any write you might retry: the same key with
 ## What leaves your machine
 
 Bilinc is a cloud SDK: `commit`, `recall`, `revise`, `export` and the other calls send the memory keys and values you pass, with your API key, to Bilinc Cloud over HTTPS. The package keeps no memory store on your computer. `bilinc login` saves the API key and the host it belongs to in `~/.config/bilinc/config.json` (or `$BILINC_CONFIG_DIR`), readable only by you (0600); `bilinc wiki` and the `export_wiki` tool write files only to the folder you name. Remove a memory with `forget`, and its stored content as well with `--purge`. What Bilinc Cloud keeps, and for how long, is in the [privacy policy](https://bilinc.space/privacy).
+
+## What's new in 2.7.8
+
+- **Create-only writes**: `commit_mem(..., if_absent=true)` in the MCP adapter and `bilinc commit --if-absent` save a memory only when its key does not exist yet. If it does, the call fails with `memory_exists` and the stored memory stays as it was. `CloudClient.commit()` already had `if_absent`.
+- **`bilinc doctor` lists your AI apps**: it shows which AI apps on this computer reach Bilinc (Claude Code, Claude Desktop, Codex, Cursor, VS Code, Gemini CLI, Antigravity, OpenCode, Devin). It only reads their settings files and never prints a key or an address.
+- **Clearer connection errors**: a timeout or a dropped connection is now a `BilincConnectionError` instead of a raw Python error, and reads retry it. A write may still have arrived, so pass an `idempotency_key` when you retry one. If your code caught `TimeoutError` or `OSError` from the SDK, catch `BilincError` instead.
+- **Exit code**: `python -m bilinc.cli` now exits with the command's exit code; before, it always exited with 0.
 
 ## What's new in 2.7.7
 

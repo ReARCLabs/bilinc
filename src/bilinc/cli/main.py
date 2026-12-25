@@ -36,7 +36,9 @@ from bilinc.client import (
     require_custom_host_allowed,
     save_config_api_key,
     validate_base_url,
+    _show_error_code,
 )
+from bilinc.cli.apps import find_apps, next_step
 from bilinc.cli.login import LoginError, device_login, is_headless, loopback_login
 from bilinc.wiki import WikiExportError, export_wiki, summary_line
 
@@ -487,6 +489,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     commit.add_argument("--importance", type=float, default=1.0)
     commit.add_argument("--metadata", default="{}", help="JSON object metadata")
+    commit.add_argument(
+        "--if-absent",
+        action="store_true",
+        help="Write only when the key does not exist yet; if it does, fail with memory_exists.",
+    )
 
     recall = sub.add_parser("recall", help="Recall memories from Bilinc Cloud")
     recall.add_argument("--query", required=True)
@@ -622,7 +629,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("status", help="Show the authenticated Cloud workspace, plan, and capabilities")
     sub.add_parser("health", help="Show public Bilinc Cloud service health")
-    sub.add_parser("doctor", help="Check local CLI configuration, service health, and account status")
+    sub.add_parser("doctor", help="Check local CLI configuration, service health, account status, and which AI apps here have Bilinc")
     quicktest = sub.add_parser("quicktest", help="Run one hosted commit, recall, and status check")
     quicktest.add_argument("--key", default=None, help="Memory key for the test write")
     quicktest.add_argument("--value", default='{"status":"ready"}', help="JSON value or plain string")
@@ -753,6 +760,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command is None:
         parser.print_help()
         return 0
+    if args.command == "doctor" and not _has_key(args):
+        # An app that calls the hosted server signs in by itself, so its row is useful without a saved key.
+        _print({"config": str(config_path()), "api_key_configured": False, "apps": find_apps(), "next": "Run bilinc login"})
     if args.command == "dream" and args.dream_command is None:
         _dream_parser(parser).print_help(sys.stderr)
         return 2
@@ -763,15 +773,19 @@ def main(argv: list[str] | None = None) -> int:
             metadata = _parse_value(args.metadata)
             if not isinstance(metadata, dict):
                 raise ValueError("--metadata must be a JSON object")
-            _print(
-                client.commit(
+            try:
+                result = client.commit(
                     args.key,
                     _parse_value(args.value),
                     memory_type=args.type,
                     importance=args.importance,
                     metadata=metadata,
+                    # None, not False, without the flag: the request stays what it was before.
+                    if_absent=True if args.if_absent else None,
                 )
-            )
+            except BilincCloudError as exc:
+                raise _show_error_code(exc)
+            _print(result)
         elif args.command == "recall":
             _print(client.recall(args.query, profile=args.profile, limit=args.limit))
         elif args.command == "revise":
@@ -894,13 +908,15 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "health":
             _print(client.health())
         elif args.command == "doctor":
+            apps = find_apps()
             _print(
                 {
                     "config": str(config_path()),
                     "api_key_configured": True,
                     "cloud_health": client.health(),
                     "account_status": client.status(),
-                    "next": "Run bilinc quicktest",
+                    "apps": apps,
+                    "next": next_step(apps),
                 }
             )
         elif args.command == "quicktest":

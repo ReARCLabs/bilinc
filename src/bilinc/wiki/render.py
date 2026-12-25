@@ -50,7 +50,8 @@ _WIKILINK_UNSAFE = frozenset("[]|#^\\`")
 _AUTOLINK = re.compile(r"(://|(?<![A-Za-z0-9])www\.)", re.IGNORECASE)
 #: An e-mail address GFM turns into a mailto: link, matched after the other
 #: escapes ran (so ``_`` and ``%`` in it may already carry a backslash).
-_EMAIL = re.compile(r"(?:[A-Za-z0-9.+\-]|\\[_%])+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+")
+#: A run of address characters is taken once, with the domain when one follows.
+_EMAIL = re.compile(r"(?:[A-Za-z0-9.+\-]|\\[_%])+(@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+)?")
 
 
 def fence(content: str, lang: str) -> str:
@@ -81,7 +82,7 @@ def md_inline(text: str) -> str:
     out = _OBSIDIAN_SINGLE.sub(r"\\\1", out)
     out = _OBSIDIAN_DOUBLED.sub(lambda match: "".join("\\" + char for char in match.group()), out)
     # Addresses first: once a "www." in the domain is escaped they no longer match.
-    out = _EMAIL.sub(lambda match: _inert_email(match.group()), out)
+    out = _EMAIL.sub(lambda match: _inert_email(match.group()) if match.group(1) else match.group(), out)
     out = _AUTOLINK.sub(lambda match: match.group().replace("/", "\\/").replace(".", "\\."), out)
     out = _LEADING_MARKER.sub(r"\\\1", out)
     return _LEADING_ORDERED.sub(r"\1\\\2", out)

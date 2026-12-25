@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from bilinc.client import CloudClient
+from bilinc.client import BilincCloudError, CloudClient, _show_error_code
 from bilinc.recall_safety import with_memory_safety
 
 #: The exact public Cloud MCP surface. Docs, tests, and the site's product
@@ -111,30 +111,38 @@ def build_server():
         priority: float | None = None,
         ttl: float | None = None,
         idempotency_key: str | None = None,
+        if_absent: bool | None = None,
     ) -> dict[str, Any]:
         """Write a memory entry to hosted Bilinc Cloud.
 
-        Creates the entry if it is new and revises it if the key already
-        exists. Returns an opaque entry version you can pass to `revise` or
-        `forget` as `expected_version` for optimistic concurrency.
+        By default, creates the entry if it is new and revises it if the key
+        already exists. With `if_absent=true` the write only creates: an
+        existing key is left untouched and the call fails with `memory_exists`
+        (use `revise` to change it). Returns an opaque entry version you can
+        pass to `revise` or `forget` as `expected_version` for optimistic
+        concurrency.
 
         Pass `idempotency_key` when retrying: the same key with the same
         payload returns the original result instead of writing twice.
         """
 
-        return session_client().commit(
-            key,
-            value,
-            memory_type=memory_type,
-            importance=importance,
-            metadata=metadata,
-            source=source,
-            session_id=session_id,
-            canonical=canonical,
-            priority=priority,
-            ttl=ttl,
-            idempotency_key=idempotency_key,
-        )
+        try:
+            return session_client().commit(
+                key,
+                value,
+                memory_type=memory_type,
+                importance=importance,
+                metadata=metadata,
+                source=source,
+                session_id=session_id,
+                canonical=canonical,
+                priority=priority,
+                ttl=ttl,
+                idempotency_key=idempotency_key,
+                if_absent=if_absent,
+            )
+        except BilincCloudError as exc:
+            raise _show_error_code(exc)
 
     @mcp.tool()
     def recall(

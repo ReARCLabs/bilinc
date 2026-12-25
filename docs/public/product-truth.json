@@ -5,7 +5,7 @@
   "verified_at": "2026-12-14",
   "package": {
     "name": "bilinc",
-    "version": "2.7.7",
+    "version": "2.7.8",
     "requires_python": ">=3.10",
     "license": "Apache-2.0",
     "install": "pip install bilinc",
