@@ -16,7 +16,10 @@ from typing import Any
 try:
     import tomllib
 except ModuleNotFoundError:  # Python 3.10
-    tomllib = None  # type: ignore[assignment]
+    try:
+        import tomli as tomllib
+    except ModuleNotFoundError:  # incomplete source installs
+        tomllib = None  # type: ignore[assignment]
 
 _HOSTED = re.compile(r"https?://(?:[a-z0-9-]+\.)*bilinc\.space(?![a-z0-9.-])", re.IGNORECASE)
 # bilinc, bilinc-mcp, bilinc.cloud_mcp, bilinc[mcp]==2.7, --from=bilinc; not a folder that is called Bilinc

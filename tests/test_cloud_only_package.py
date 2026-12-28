@@ -16,8 +16,8 @@ WIKI_MODULES = sorted(
 def test_public_api_is_cloud_only():
     import bilinc
 
-    assert bilinc.__version__ == "2.7.8"
-    assert bilinc.version == "2.7.8"
+    assert bilinc.__version__ == "2.8.0"
+    assert bilinc.version == "2.8.0"
     assert "utm_campaign=activation_2_3_4" in bilinc.ACTIVATION_SIGNUP_URL
     assert hasattr(bilinc, "Bilinc")
     assert hasattr(bilinc, "CloudClient")
@@ -36,7 +36,19 @@ def test_declared_wheel_packages_stay_cloud_only():
         pyproject = tomllib.load(handle)
 
     assert pyproject["tool"]["setuptools"]["packages"] == ["bilinc", "bilinc.cli", "bilinc.wiki"]
-    assert set(pyproject["project"]["dependencies"]) == {"certifi>=2026.10.18", "mcp>=1.30.0,<2.0"}
+    assert set(pyproject["project"]["dependencies"]) == {
+        "certifi>=2026.10.18", "mcp>=1.30.0,<2.0", "tomli>=2,<3; python_version < '3.11'",
+    }
+
+
+def test_doctor_reads_existing_codex_connection(tmp_path, monkeypatch):
+    from bilinc.cli.apps import find_apps
+
+    config = tmp_path / ".codex"
+    config.mkdir()
+    monkeypatch.setenv("CODEX_HOME", str(config))
+    (config / "config.toml").write_text('[mcp_servers.bilinc]\nurl = "https://mcp.bilinc.space/mcp"\n')
+    assert [row["bilinc"] for row in find_apps(tmp_path, tmp_path) if row["app"] == "Codex"] == ["hosted"]
 
 
 class RecordingTransport:
@@ -47,6 +59,19 @@ class RecordingTransport:
     def __call__(self, method, url, *, headers, body, timeout):
         self.calls.append({"method": method, "url": url, "headers": headers, "body": body, "timeout": timeout})
         return self.response
+
+
+class SequenceTransport:
+    def __init__(self, *responses):
+        self.responses = list(responses)
+        self.calls = []
+
+    def __call__(self, method, url, *, headers, body, timeout):
+        self.calls.append({"method": method, "url": url, "headers": headers, "body": body, "timeout": timeout})
+        response = self.responses.pop(0)
+        if isinstance(response, BaseException):
+            raise response
+        return response
 
 
 def test_cloud_client_requires_api_key():
@@ -114,9 +139,9 @@ def test_cloud_client_commit_posts_to_hosted_api():
             "headers": {
                 "Authorization": "Bearer bil_live_example",
                 "Content-Type": "application/json",
-                "User-Agent": "bilinc-python/2.7.8",
+                "User-Agent": "bilinc-python/2.8.0",
                 "X-Bilinc-Client": "python-sdk",
-                "X-Bilinc-Client-Version": "2.7.8",
+                "X-Bilinc-Client-Version": "2.8.0",
             },
             "body": json.dumps(
                 {
@@ -146,6 +171,49 @@ def test_cloud_client_recall_posts_to_hosted_api():
     assert call["method"] == "POST"
     assert call["url"] == "https://bilinc.space/api/cloud/memory/recall"
     assert json.loads(call["body"].decode("utf-8")) == {"query": "trial status", "profile": "balanced", "limit": 5}
+    assert len(call["headers"]["Idempotency-Key"]) == 32
+
+
+def test_cloud_client_recall_retry_reuses_key_but_new_logical_call_gets_new_key(monkeypatch):
+    from bilinc import BilincConnectionError, CloudClient
+
+    monkeypatch.setattr("bilinc.client.time.sleep", lambda _: None)
+    transport = SequenceTransport(
+        BilincConnectionError("temporary", code="connection_failed", retryable=True),
+        {"results": []},
+        {"results": []},
+    )
+    client = CloudClient(api_key="bil_live_example", transport=transport, read_retry_attempts=2)
+
+    client.recall("same query")
+    first_key = transport.calls[0]["headers"]["Idempotency-Key"]
+    assert transport.calls[1]["headers"]["Idempotency-Key"] == first_key
+
+    client.recall("same query")
+    second_key = transport.calls[2]["headers"]["Idempotency-Key"]
+    assert second_key != first_key
+
+
+def test_cloud_client_recall_accepts_explicit_idempotency_key():
+    from bilinc import CloudClient
+
+    transport = RecordingTransport({"results": []})
+    client = CloudClient(api_key="bil_live_example", transport=transport)
+
+    client.recall("q", idempotency_key="recall-attempt-1")
+
+    assert transport.calls[0]["headers"]["Idempotency-Key"] == "recall-attempt-1"
+
+
+@pytest.mark.parametrize("bad_key", ["", " ", "a" * 256, "bad\nkey", "ğ", 123])
+def test_recall_rejects_invalid_idempotency_key_before_network(bad_key):
+    from bilinc import BilincValidationError, CloudClient
+
+    transport = RecordingTransport({"results": []})
+    client = CloudClient(api_key="bil_live_example", transport=transport)
+    with pytest.raises(BilincValidationError):
+        client.recall("q", idempotency_key=bad_key)
+    assert not transport.calls
 
 
 def test_cloud_client_recall_forwards_point_in_time_timestamp():
@@ -192,7 +260,7 @@ def test_cloud_client_status_reads_the_authenticated_status_endpoint():
             "url": "https://bilinc.space/api/cloud/status",
             "headers": {
                 "Authorization": "Bearer bil_live_example",
-                "User-Agent": "bilinc-python/2.7.8",
+                "User-Agent": "bilinc-python/2.8.0",
             },
             "body": None,
             "timeout": 30.0,
@@ -417,6 +485,7 @@ def test_built_wheel_does_not_ship_local_runtime(tmp_path):
 
     assert not any(name.startswith(_forbidden_package_prefixes()) for name in names)
     assert "bilinc/client.py" in names
+    assert "bilinc/py.typed" in names
     assert "bilinc/cloud_mcp.py" in names
     assert "bilinc/recall_safety.py" in names
     assert "__init__.py" in WIKI_MODULES
@@ -437,6 +506,7 @@ def test_built_sdist_does_not_ship_local_runtime_sources():
 
     assert not any(name.startswith(_forbidden_package_prefixes(root)) for name in names)
     assert f"{root}bilinc/client.py" in names
+    assert f"{root}bilinc/py.typed" in names
     assert f"{root}bilinc/cloud_mcp.py" in names
     assert f"{root}bilinc/recall_safety.py" in names
     assert {f"{root}bilinc/wiki/{module}" for module in WIKI_MODULES} <= names

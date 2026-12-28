@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bilinc"
-version = "2.7.8"
+version = "2.8.0"
 description = "Cloud-only memory SDK and MCP adapter for autonomous agents"
 readme = "README.md"
 license = "Apache-2.0"
@@ -36,6 +36,7 @@ classifiers = [
 dependencies = [
     "certifi>=2026.10.18",
     "mcp>=1.30.0,<2.0",
+    "tomli>=2,<3; python_version < '3.11'",
 ]
 
 [project.urls]
@@ -53,7 +54,6 @@ dev = [
     "pytest-asyncio>=0.23,<2.0",
     "mypy>=1.0,<3.0",
     "ruff>=0.15.4,<0.16",
-    "tomli>=2,<3; python_version < '3.11'",
 ]
 internal = [
     "fastapi>=0.110,<2.0",
@@ -78,6 +78,9 @@ bilinc = "bilinc.cli.main:main"
 [tool.setuptools]
 package-dir = {"" = "src"}
 packages = ["bilinc", "bilinc.cli", "bilinc.wiki"]
+
+[tool.setuptools.package-data]
+bilinc = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

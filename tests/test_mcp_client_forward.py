@@ -64,6 +64,20 @@ def test_adapter_sanitises_hostile_client_name(monkeypatch):
     assert "X-Bilinc-Mcp-Client-Version" not in seen[0]
 
 
+def test_agent_name_is_opt_in_public_alias_not_client_identity():
+    calls = []
+    client = _recording_client(calls)
+    client.mcp_client = "Claude Code"
+    client.agent_name = "dev   helper"
+    client.recall("key")
+    assert calls[-1]["X-Bilinc-Agent-Name"] == "dev helper"
+    assert calls[-1]["X-Bilinc-Mcp-Client"] == "Claude Code"
+    for label in [None, "", "a" * 81, "person@example.test", "a\tb", "private-token", "a,b"]:
+        client.agent_name = label
+        client.recall("key")
+        assert "X-Bilinc-Agent-Name" not in calls[-1]
+
+
 def test_plain_sdk_calls_send_no_mcp_client_header():
     seen: list[dict[str, str]] = []
     _recording_client(seen).recall("k")

@@ -1,6 +1,6 @@
 """Bilinc Cloud client.
 
-Bilinc 2.7.8 is cloud-only: the PyPI package is a thin SDK and MCP adapter for
+Bilinc 2.8.0 is cloud-only: the PyPI package is a thin SDK and MCP adapter for
 https://bilinc.space. Local self-hosted StatePlane internals are no longer
 shipped in the public package.
 """
@@ -20,12 +20,13 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-__version__ = "2.7.8"
+__version__ = "2.8.0"
 DEFAULT_BASE_URL = "https://bilinc.space"
 SIGNUP_URL = "https://bilinc.space/signup"
 ACTIVATION_CAMPAIGN = "activation_2_3_4"
@@ -992,6 +993,8 @@ class CloudClient:
     #: drives the stdio adapter. A label only, sent as X-Bilinc-Mcp-Client.
     mcp_client: str | None = None
     mcp_client_version: str | None = None
+    #: Optional public display alias inside this connection. Never an authority or identity.
+    agent_name: str | None = None
     _checked_base_url: str | None = field(default=None, init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -1086,12 +1089,17 @@ class CloudClient:
         memory_types: list[str] | None = None,
         explain: bool = False,
         query_timestamp: str | None = None,
+        idempotency_key: str | None = None,
     ) -> dict[str, Any]:
         """Recall memories from Bilinc Cloud.
 
         ``profile`` selects the retrieval strategy — smart retrieval is a
         profile here, not a separate tool. Higher profiles are entitlement
-        gated and return more provenance.
+        gated and return more provenance. A fresh idempotency key is generated
+        for each logical recall unless one is supplied. Read retries reuse
+        the key. On compatible Cloud servers the 24-hour billing window
+        applies only to the same API key, project and request. The returned
+        data is current and can change between retries.
         """
 
         payload: dict[str, Any] = {
@@ -1105,7 +1113,14 @@ class CloudClient:
             payload["explain"] = True
         _put_optional(payload, "queryTimestamp", _optional_query_timestamp(query_timestamp))
 
-        return self._read("/api/cloud/memory/recall", payload)
+        recall_key = _optional_text(idempotency_key, "idempotency_key") or uuid.uuid4().hex
+        if len(recall_key) > 255 or not recall_key.isascii() or not recall_key.isprintable():
+            raise _invalid("idempotency_key", "must be at most 255 printable ASCII characters")
+        return self._read(
+            "/api/cloud/memory/recall",
+            payload,
+            idempotency_key=recall_key,
+        )
 
     def revise(
         self,
@@ -1606,9 +1621,10 @@ class CloudClient:
     ) -> dict[str, Any]:
         """Restore the project to a snapshot. Destructive and irreversible.
 
-        Requires a live confirmation token from :meth:`rollback_preview`. If
-        the project changed after that preview the call fails with
-        ``state_changed_since_preview`` rather than discarding newer state.
+        Requires a live confirmation token from :meth:`rollback_preview` and the
+        same ``reason`` that preview was given. If the project changed after
+        that preview the call fails with ``state_changed_since_preview`` rather
+        than discarding newer state.
         Restored and deleted values are never returned.
         """
 
@@ -1662,6 +1678,13 @@ class CloudClient:
             mcp_version = mcp_client_label(self.mcp_client_version)
             if mcp_version:
                 headers["X-Bilinc-Mcp-Client-Version"] = mcp_version
+        alias = self.agent_name
+        if (
+            isinstance(alias, str) and len(alias) <= 80
+            and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9 ._-]*", alias)
+            and not re.search(r"bearer\s|api[_-]?key|secret|token|password", alias, re.I)
+        ):
+            headers["X-Bilinc-Agent-Name"] = " ".join(alias.split())
         if content_type:
             headers["Content-Type"] = "application/json"
         if idempotency_key:
@@ -1695,10 +1718,18 @@ class CloudClient:
             timeout=float(self.timeout if timeout is None else timeout),
         )
 
-    def _read(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+    def _read(
+        self,
+        path: str,
+        payload: dict[str, Any],
+        *,
+        idempotency_key: str | None = None,
+    ) -> dict[str, Any]:
         """POST a read-only operation, retrying only transport/5xx failures."""
 
-        return self._with_read_retries(lambda: self._post(path, payload))
+        return self._with_read_retries(
+            lambda: self._post(path, payload, idempotency_key=idempotency_key)
+        )
 
     def _get(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         query = urllib.parse.urlencode(

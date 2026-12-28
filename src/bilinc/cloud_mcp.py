@@ -314,8 +314,8 @@ def build_server():
         Execute fails with `state_changed_since_preview` if the project
         changed after the preview, so review the preview and act on it
         promptly rather than reusing an old one. `reason` is required in both
-        modes and is written to the audit trail. `limit` (1-500) caps the
-        preview list; ignored in execute mode.
+        modes, must be the same text in both, and is written to the audit
+        trail. `limit` (1-500) caps the preview list; ignored in execute mode.
         """
 
         client = session_client()

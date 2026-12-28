@@ -57,11 +57,12 @@ wheels = [
 
 [[package]]
 name = "bilinc"
-version = "2.7.8"
+version = "2.8.0"
 source = { editable = "." }
 dependencies = [
     { name = "certifi" },
     { name = "mcp" },
+    { name = "tomli", marker = "python_full_version < '3.11'" },
 ]
 
 [package.optional-dependencies]
@@ -72,7 +73,6 @@ dev = [
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },
     { name = "ruff" },
-    { name = "tomli", marker = "python_full_version < '3.11'" },
 ]
 embeddings = [
     { name = "huggingface-hub" },
@@ -123,7 +123,7 @@ requires-dist = [
     { name = "sentence-transformers", marker = "extra == 'semantic'", specifier = ">=3.4,<7.0" },
     { name = "starlette", marker = "extra == 'internal'", specifier = ">=0.36,<2.0" },
     { name = "tokenizers", marker = "extra == 'embeddings'", specifier = ">=0.15,<1.0" },
-    { name = "tomli", marker = "python_full_version < '3.11' and extra == 'dev'", specifier = ">=2,<3" },
+    { name = "tomli", marker = "python_full_version < '3.11'", specifier = ">=2,<3" },
     { name = "z3-solver", marker = "extra == 'internal'", specifier = ">=4.12,<6.0" },
 ]
 provides-extras = ["dev", "internal", "semantic", "embeddings"]

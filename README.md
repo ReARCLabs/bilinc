@@ -17,15 +17,29 @@
 
 The `bilinc` package on PyPI is the Python SDK, the `bilinc` CLI and the stdio MCP adapter for [Bilinc Cloud](https://bilinc.space/?utm_source=github&utm_medium=readme&utm_campaign=bilinc). Its source is [ReARCLabs/bilinc](https://github.com/ReARCLabs/bilinc); the hosted service is not part of the package.
 
-## Start in 60 seconds
+## Connect your first app
 
-**Claude, ChatGPT or Codex, without Python.** In Claude, open **Customize → Connectors → Add custom connector**, name it Bilinc and paste `https://mcp.bilinc.space/mcp`. Sign in and choose read-only or read and write. In Claude Code:
+**Claude Code or Codex.** Paste this once in the app you use.
+
+> Set up Bilinc in this app using https://bilinc.space/start.md. Check for an existing connection first. Show me any commands before running them. I’ll sign in and approve access in my browser. Ask before saving anything, then verify what you can recall.
+
+Use the workspace you want to remember things in. Read-only access can verify an existing memory. Saving a new one requires write access. When the first save succeeds, start a new chat and ask for the key alone. Check the value and version against the saved entry. You can do this in the same app.
+
+### Manual setup
+
+In Claude, open **Customize → Connectors → Add custom connector**, name it Bilinc and paste `https://mcp.bilinc.space/mcp`. Sign in and choose read-only or read and write. In Claude Code, check `/mcp` first. Only if Bilinc is missing and you want it across projects, run
 
 ```bash
 claude mcp add --transport http --scope user bilinc https://mcp.bilinc.space/mcp
 ```
 
-The same address works in ChatGPT and Codex: [remote MCP guide](https://bilinc.space/docs/remote-mcp).
+Return to `/mcp` and select Bilinc to authenticate if needed. In Codex, check `codex mcp list` first. If no connection is present, run
+
+```bash
+codex mcp add bilinc --url https://mcp.bilinc.space/mcp
+```
+
+Finish the browser step. Run `codex mcp login bilinc` only if login is still required and no sign-in is pending. Start a fresh session if the app needs to reload tools. Keep other servers and local data in place. See the [remote MCP guide](https://bilinc.space/docs/remote-mcp) for ChatGPT and other apps.
 
 **Python, the CLI or any MCP client.**
 
@@ -179,6 +193,13 @@ Send an `Idempotency-Key` header on any write you might retry: the same key with
 ## What leaves your machine
 
 Bilinc is a cloud SDK: `commit`, `recall`, `revise`, `export` and the other calls send the memory keys and values you pass, with your API key, to Bilinc Cloud over HTTPS. The package keeps no memory store on your computer. `bilinc login` saves the API key and the host it belongs to in `~/.config/bilinc/config.json` (or `$BILINC_CONFIG_DIR`), readable only by you (0600); `bilinc wiki` and the `export_wiki` tool write files only to the folder you name. Remove a memory with `forget`, and its stored content as well with `--purge`. What Bilinc Cloud keeps, and for how long, is in the [privacy policy](https://bilinc.space/privacy).
+
+## What's new in 2.8.0
+
+- Python 3.10 can read Codex settings in `bilinc doctor`. The wheel includes `py.typed` for type checkers.
+- To distinguish two agents on one connection, you can pass `CloudClient(agent_name="release-check")`. Compatible deployments can show this self-reported label to authorized Trace viewers. It grants no access and proves no identity. Use a public label of up to 80 ASCII characters, starting with a letter or digit. Spaces, periods, hyphens and underscores are allowed. Leave out personal data and credentials. Older servers may ignore it.
+- Each `CloudClient.recall` call uses a fresh request key across its retries. To retry an interrupted call yourself, supply the same unique `idempotency_key` from your first attempt, using the same API key, workspace and arguments. Compatible Cloud servers count that request once for 24 hours. Each retry checks access and reads current data. A new read should have its own key. Older servers may bill each attempt.
+- Rollback needs the same reason at preview and execution. Check the result of each key after an interrupted restore. A project-wide restore can finish only some keys.
 
 ## What's new in 2.7.8
 
