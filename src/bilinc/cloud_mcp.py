@@ -112,6 +112,7 @@ def build_server():
         ttl: float | None = None,
         idempotency_key: str | None = None,
         if_absent: bool | None = None,
+        expected_version: str | None = None,
     ) -> dict[str, Any]:
         """Write a memory entry to hosted Bilinc Cloud.
 
@@ -121,6 +122,15 @@ def build_server():
         (use `revise` to change it). Returns an opaque entry version you can
         pass to `revise` or `forget` as `expected_version` for optimistic
         concurrency.
+
+        Pass `expected_version` to write only if the memory is still at that
+        version. `version_conflict` means it changed or was rolled back: recall
+        it again, decide what to write, and send the entry version you just
+        read as `expected_version`, even if your first call sent none; without
+        it a memory that a rollback put back is refused every time.
+        `removed_by_rollback` means a
+        rollback removed it: store it again only if that is really wanted,
+        with the version named in the error.
 
         Pass `idempotency_key` when retrying: the same key with the same
         payload returns the original result instead of writing twice.
@@ -140,6 +150,7 @@ def build_server():
                 ttl=ttl,
                 idempotency_key=idempotency_key,
                 if_absent=if_absent,
+                expected_version=expected_version,
             )
         except BilincCloudError as exc:
             raise _show_error_code(exc)

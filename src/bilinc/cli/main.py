@@ -494,6 +494,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Write only when the key does not exist yet; if it does, fail with memory_exists.",
     )
+    commit.add_argument("--expected-version", help="Fail if the memory changed since this version")
 
     recall = sub.add_parser("recall", help="Recall memories from Bilinc Cloud")
     recall.add_argument("--query", required=True)
@@ -782,6 +783,7 @@ def main(argv: list[str] | None = None) -> int:
                     metadata=metadata,
                     # None, not False, without the flag: the request stays what it was before.
                     if_absent=True if args.if_absent else None,
+                    expected_version=args.expected_version,
                 )
             except BilincCloudError as exc:
                 raise _show_error_code(exc)

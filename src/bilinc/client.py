@@ -1,6 +1,6 @@
 """Bilinc Cloud client.
 
-Bilinc 2.8.0 is cloud-only: the PyPI package is a thin SDK and MCP adapter for
+Bilinc 2.8.1 is cloud-only: the PyPI package is a thin SDK and MCP adapter for
 https://bilinc.space. Local self-hosted StatePlane internals are no longer
 shipped in the public package.
 """
@@ -26,7 +26,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-__version__ = "2.8.0"
+__version__ = "2.8.1"
 DEFAULT_BASE_URL = "https://bilinc.space"
 SIGNUP_URL = "https://bilinc.space/signup"
 ACTIVATION_CAMPAIGN = "activation_2_3_4"
@@ -55,6 +55,7 @@ CANONICAL_ERROR_CODES: dict[str, int] = {
     "invalid_request": 400,
     "memory_not_found": 404,
     "memory_exists": 409,
+    "removed_by_rollback": 409,
     "snapshot_not_found": 404,
     "version_conflict": 409,
     "idempotency_conflict": 409,
@@ -1051,6 +1052,7 @@ class CloudClient:
         ttl: float | None = None,
         idempotency_key: str | None = None,
         if_absent: bool | None = None,
+        expected_version: str | None = None,
     ) -> dict[str, Any]:
         """Commit a memory entry to Bilinc Cloud.
 
@@ -1058,6 +1060,14 @@ class CloudClient:
         fields map onto the same Hermes metadata contract the local runtime
         uses, so hosted and local entries stay shape-compatible. Pass
         ``if_absent=True`` to write only when the key does not exist yet.
+
+        Pass ``expected_version`` (from a previous write or recall) to write
+        only if the memory is still at that version; otherwise the call fails
+        with ``version_conflict``. A memory that a rollback put back needs its
+        current version. A memory that a rollback removed answers
+        ``removed_by_rollback``; to store it again on purpose, pass the version
+        named in that error. This needs Bilinc Cloud, or a deployment updated
+        on or after 2026-12-28: an older one ignores the version and writes.
         """
 
         payload: dict[str, Any] = {
@@ -1073,6 +1083,7 @@ class CloudClient:
         _put_optional(payload, "priority", _optional_unit_interval(priority, "priority"))
         _put_optional(payload, "ttl", _optional_positive(ttl, "ttl"))
         _put_optional(payload, "ifAbsent", _optional_bool(if_absent, "if_absent"))
+        _put_optional(payload, "expectedVersion", _optional_text(expected_version, "expected_version"))
 
         return self._post(
             "/api/cloud/memory/commit",

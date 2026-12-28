@@ -125,7 +125,7 @@ bilinc export -o bilinc-export.json    # full values; the file is readable only 
 bilinc forget --key agent.goal --reason "superseded by the planner service"
 ```
 
-Add --if-absent to write only when the key does not exist yet; if it does, the command fails with memory_exists.
+Add --if-absent to write only when the key does not exist yet; if it does, the command fails with memory_exists. Add --expected-version to write only if the memory is still at the version you read.
 
 Rollback is two steps, and execute never prompts, so it is safe in automation:
 
@@ -193,6 +193,11 @@ Send an `Idempotency-Key` header on any write you might retry: the same key with
 ## What leaves your machine
 
 Bilinc is a cloud SDK: `commit`, `recall`, `revise`, `export` and the other calls send the memory keys and values you pass, with your API key, to Bilinc Cloud over HTTPS. The package keeps no memory store on your computer. `bilinc login` saves the API key and the host it belongs to in `~/.config/bilinc/config.json` (or `$BILINC_CONFIG_DIR`), readable only by you (0600); `bilinc wiki` and the `export_wiki` tool write files only to the folder you name. Remove a memory with `forget`, and its stored content as well with `--purge`. What Bilinc Cloud keeps, and for how long, is in the [privacy policy](https://bilinc.space/privacy).
+
+## What's new in 2.8.1
+
+- **A late write after a rollback is refused**: on Bilinc Cloud, a memory that a rollback put back gets a new version, and only a write that names its current version changes it. A run that read the memory before the rollback gets `version_conflict` and has to read again. If the rollback removed the memory, a late save gets `removed_by_rollback` instead of creating it again.
+- **`commit` takes the version too**: `CloudClient.commit(..., expected_version=...)`, `commit_mem` in the MCP adapter and `bilinc commit --expected-version` write only if the memory is still at the version you read. Before, only `revise`, `forget` and `confirm` could send it. A job that saves the same key with `commit` again and again needs it once a rollback has touched that key.
 
 ## What's new in 2.8.0
 
